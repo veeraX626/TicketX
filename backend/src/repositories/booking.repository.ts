@@ -1,6 +1,11 @@
 import { BookingStatus, Prisma, PrismaClient } from '@prisma/client';
 import { EventCategory } from '../types/event.types';
-import { BadRequestError, ConflictError, NotFoundError } from '../utils/errors';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from '../utils/errors';
 import { EventRecord } from './event.repository';
 
 export type BookingStatusType = 'CONFIRMED' | 'CANCELLED';
@@ -22,6 +27,11 @@ export interface IBookingRepository {
     userId: string,
     eventId: string,
     tickets: number,
+    now: Date,
+  ): Promise<BookingRecord>;
+  cancelAtomicBooking(
+    bookingId: string,
+    userId: string,
     now: Date,
   ): Promise<BookingRecord>;
   findByUserId(userId: string): Promise<BookingRecord[]>;
@@ -81,6 +91,64 @@ export class PrismaBookingRepository implements IBookingRepository {
       });
 
       return this.toRecord(booking);
+    });
+  }
+
+  async cancelAtomicBooking(
+    bookingId: string,
+    userId: string,
+    now: Date,
+  ): Promise<BookingRecord> {
+    return this.prisma.$transaction(async (tx) => {
+      const booking = await tx.booking.findUnique({
+        where: { id: bookingId },
+        include: { event: true },
+      });
+
+      if (!booking) {
+        throw new NotFoundError('Booking not found');
+      }
+
+      if (booking.userId !== userId) {
+        throw new ForbiddenError('Only the user who made this booking can cancel it');
+      }
+
+      if (booking.event.dateTime.getTime() <= now.getTime()) {
+        throw new BadRequestError(
+          'Cannot cancel a booking after the event has already started',
+        );
+      }
+
+      // Conditional atomic update guarantees a booking cannot be cancelled twice concurrently
+      const updated = await tx.booking.updateMany({
+        where: {
+          id: bookingId,
+          userId,
+          status: BookingStatus.CONFIRMED,
+        },
+        data: {
+          status: BookingStatus.CANCELLED,
+          cancelledAt: now,
+        },
+      });
+
+      if (updated.count === 0) {
+        throw new ConflictError('Booking has already been cancelled');
+      }
+
+      await tx.event.update({
+        where: { id: booking.eventId },
+        data: {
+          seatsAvailable: { increment: booking.tickets },
+        },
+      });
+
+      const cancelledBooking = await tx.booking.findUniqueOrThrow({
+        where: { id: bookingId },
+        include: { event: true },
+      });
+
+      return this.toRecord(cancelledBooking);
     });
   }
 

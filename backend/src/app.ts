@@ -3,6 +3,7 @@ import express, { Express, Request, Response } from 'express';
 import helmet from 'helmet';
 import { getPrismaClient } from './config/prisma';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware';
+import { createAuthRouter } from './routes/auth.routes';
 
 export interface AppDependencies {
   corsOrigin?: string;
@@ -33,6 +34,8 @@ export function createApp(deps: AppDependencies = {}): Express {
       res.status(503).json({ status: 'error', database: 'disconnected' });
     }
   });
+
+  app.use('/api/auth', createAuthRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);

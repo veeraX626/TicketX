@@ -4,6 +4,7 @@ import {
   IEventRepository,
   UpdateEventRecordInput,
 } from '../repositories/event.repository';
+import { EventSearchFilters } from '../types/event.types';
 import { ConflictError, NotFoundError } from '../utils/errors';
 
 export class EventService {
@@ -24,6 +25,10 @@ export class EventService {
 
   async listUpcomingEvents(): Promise<EventRecord[]> {
     return this.eventRepository.findUpcoming(new Date());
+  }
+
+  async searchEvents(filters: EventSearchFilters): Promise<EventRecord[]> {
+    return this.eventRepository.search(filters, new Date());
   }
 
   async updateEvent(id: string, input: UpdateEventRecordInput): Promise<EventRecord> {

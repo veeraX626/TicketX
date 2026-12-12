@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ticketx-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ticketx
+      POSTGRES_PASSWORD: ticketx_dev_password
+      POSTGRES_DB: ticketx_db
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - ticketx_pgdata:/var/lib/postgresql/data
+      - ./backend/prisma/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketx -d ticketx_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ticketx_pgdata:

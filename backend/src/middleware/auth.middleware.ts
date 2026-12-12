@@ -1,29 +1,42 @@
 import { NextFunction, Request, Response } from 'express';
 import { UserRole } from '../types/auth.types';
 import { ForbiddenError, UnauthorizedError } from '../utils/errors';
-import { JwtTokenService } from '../utils/jwt';
+import { JwtTokenService, TokenService } from '../utils/jwt';
 
-export function authenticate(req: Request, _res: Response, next: NextFunction): void {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    next(new UnauthorizedError('Missing or malformed Authorization header'));
-    return;
-  }
+let defaultTokenService: TokenService | null = null;
 
-  const token = authHeader.slice('Bearer '.length).trim();
-  if (!token) {
-    next(new UnauthorizedError('Authentication token is required'));
-    return;
+function getDefaultTokenService(): TokenService {
+  if (!defaultTokenService) {
+    defaultTokenService = new JwtTokenService();
   }
-
-  try {
-    const tokenService = new JwtTokenService();
-    req.user = tokenService.verify(token);
-    next();
-  } catch (error) {
-    next(error);
-  }
+  return defaultTokenService;
 }
+
+export function createAuthenticateMiddleware(tokenService?: TokenService) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      next(new UnauthorizedError('Missing or malformed Authorization header'));
+      return;
+    }
+
+    const token = authHeader.slice('Bearer '.length).trim();
+    if (!token) {
+      next(new UnauthorizedError('Authentication token is required'));
+      return;
+    }
+
+    try {
+      const verifier = tokenService ?? getDefaultTokenService();
+      req.user = verifier.verify(token);
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+export const authenticate = createAuthenticateMiddleware();
 
 export function requireRole(...allowedRoles: UserRole[]) {
   return (req: Request, _res: Response, next: NextFunction): void => {

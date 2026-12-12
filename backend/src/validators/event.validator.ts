@@ -85,3 +85,59 @@ export const updateEventSchema = z
 
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
+
+const emptyToUndefined = (val: unknown): unknown =>
+  typeof val === 'string' && val.trim() === '' ? undefined : val;
+
+export const searchEventsQuerySchema = z
+  .object({
+    name: z.preprocess(emptyToUndefined, z.string().trim().min(1).optional()),
+    venue: z.preprocess(emptyToUndefined, z.string().trim().min(1).optional()),
+    category: z.preprocess(emptyToUndefined, categorySchema.optional()),
+    startDate: z.preprocess(
+      emptyToUndefined,
+      z.coerce.date({ invalid_type_error: 'Invalid startDate' }).optional(),
+    ),
+    endDate: z.preprocess(
+      emptyToUndefined,
+      z.coerce.date({ invalid_type_error: 'Invalid endDate' }).optional(),
+    ),
+    minPrice: z.preprocess(
+      emptyToUndefined,
+      z.coerce
+        .number({ invalid_type_error: 'minPrice must be a number' })
+        .finite()
+        .min(0, 'minPrice cannot be negative')
+        .optional(),
+    ),
+    maxPrice: z.preprocess(
+      emptyToUndefined,
+      z.coerce
+        .number({ invalid_type_error: 'maxPrice must be a number' })
+        .finite()
+        .min(0, 'maxPrice cannot be negative')
+        .optional(),
+    ),
+  })
+  .refine(
+    (data) =>
+      data.minPrice === undefined ||
+      data.maxPrice === undefined ||
+      data.minPrice <= data.maxPrice,
+    {
+      message: 'minPrice cannot be greater than maxPrice',
+      path: ['minPrice'],
+    },
+  )
+  .refine(
+    (data) =>
+      data.startDate === undefined ||
+      data.endDate === undefined ||
+      data.startDate.getTime() <= data.endDate.getTime(),
+    {
+      message: 'startDate cannot be after endDate',
+      path: ['startDate'],
+    },
+  );
+
+export type SearchEventsQuery = z.infer<typeof searchEventsQuerySchema>;

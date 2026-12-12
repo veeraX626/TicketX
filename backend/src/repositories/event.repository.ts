@@ -59,8 +59,41 @@ export class PrismaEventRepository implements IEventRepository {
     return events.map((event) => this.toRecord(event));
   }
 
-  async search(_filters: EventSearchFilters, now: Date): Promise<EventRecord[]> {
-    return this.findUpcoming(now);
+  async search(filters: EventSearchFilters, now: Date): Promise<EventRecord[]> {
+    const effectiveLowerDate =
+      filters.startDate && filters.startDate > now ? filters.startDate : undefined;
+
+    const where: Prisma.EventWhereInput = {
+      dateTime: {
+        ...(effectiveLowerDate ? { gte: effectiveLowerDate } : { gt: now }),
+        ...(filters.endDate ? { lte: filters.endDate } : {}),
+      },
+      ...(filters.name
+        ? { name: { contains: filters.name, mode: 'insensitive' } }
+        : {}),
+      ...(filters.venue
+        ? { venue: { contains: filters.venue, mode: 'insensitive' } }
+        : {}),
+      ...(filters.category ? { category: filters.category as Category } : {}),
+      ...(filters.minPrice !== undefined || filters.maxPrice !== undefined
+        ? {
+            ticketPrice: {
+              ...(filters.minPrice !== undefined
+                ? { gte: new Prisma.Decimal(filters.minPrice) }
+                : {}),
+              ...(filters.maxPrice !== undefined
+                ? { lte: new Prisma.Decimal(filters.maxPrice) }
+                : {}),
+            },
+          }
+        : {}),
+    };
+
+    const events = await this.prisma.event.findMany({
+      where,
+      orderBy: { dateTime: 'asc' },
+    });
+    return events.map((event) => this.toRecord(event));
   }
 
   async create(data: CreateEventRecordInput): Promise<EventRecord> {

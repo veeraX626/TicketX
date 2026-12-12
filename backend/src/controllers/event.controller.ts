@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { EventService } from '../services/event.service';
+import { EventSearchFilters } from '../types/event.types';
 import { CreateEventInput, UpdateEventInput } from '../validators/event.validator';
 
 export class EventController {
@@ -17,6 +18,16 @@ export class EventController {
   listUpcoming = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const events = await this.eventService.listUpcomingEvents();
+      res.status(200).json({ events });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  search = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const filters = (res.locals.validatedQuery ?? {}) as EventSearchFilters;
+      const events = await this.eventService.searchEvents(filters);
       res.status(200).json({ events });
     } catch (error) {
       next(error);

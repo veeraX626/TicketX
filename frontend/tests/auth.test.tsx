@@ -35,7 +35,7 @@ describe('Frontend Authentication Flows', () => {
     );
 
     await user.type(screen.getByLabelText(/email/i), 'veera@example.com');
-    await user.type(screen.getByLabelText(/password/i), 'Password123!');
+    await user.type(screen.getByLabelText(/^password$/i), 'Password123!');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
 
     await waitFor(() => {
@@ -61,7 +61,7 @@ describe('Frontend Authentication Flows', () => {
     );
 
     await user.type(screen.getByLabelText(/email/i), 'bad@example.com');
-    await user.type(screen.getByLabelText(/password/i), 'wrongpass');
+    await user.type(screen.getByLabelText(/^password$/i), 'wrongpass');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
@@ -87,14 +87,14 @@ describe('Frontend Authentication Flows', () => {
 
     await user.type(screen.getByLabelText(/full name/i), 'New User');
     await user.type(screen.getByLabelText(/email/i), 'new@example.com');
-    await user.type(screen.getByLabelText(/password/i), 'short');
+    await user.type(screen.getByLabelText(/^password$/i), 'short');
     await user.click(screen.getByRole('button', { name: /create account/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/at least 8 characters/i);
     expect(authService.registerUser).not.toHaveBeenCalled();
 
-    await user.clear(screen.getByLabelText(/password/i));
-    await user.type(screen.getByLabelText(/password/i), 'StrongPass123!');
+    await user.clear(screen.getByLabelText(/^password$/i));
+    await user.type(screen.getByLabelText(/^password$/i), 'StrongPass123!');
     await user.click(screen.getByRole('button', { name: /create account/i }));
 
     await waitFor(() => {

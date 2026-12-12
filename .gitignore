@@ -31,3 +31,6 @@ postgres-data/
 .vscode/
 .idea/
 *.bundle
+
+# TypeScript incremental build cache
+*.tsbuildinfo

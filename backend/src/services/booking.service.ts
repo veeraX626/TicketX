@@ -20,6 +20,10 @@ export class BookingService {
     return this.bookingRepository.findByUserId(userId);
   }
 
+  async cancelBooking(userId: string, bookingId: string): Promise<BookingRecord> {
+    return this.bookingRepository.cancelAtomicBooking(bookingId, userId, new Date());
+  }
+
   async addSeats(eventId: string, seats: number): Promise<EventRecord> {
     const updated = await this.eventRepository.addSeats(eventId, seats);
     if (!updated) {

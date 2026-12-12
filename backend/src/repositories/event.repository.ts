@@ -33,6 +33,7 @@ export interface IEventRepository {
   search(filters: EventSearchFilters, now: Date): Promise<EventRecord[]>;
   create(data: CreateEventRecordInput): Promise<EventRecord>;
   update(id: string, data: UpdateEventRecordInput): Promise<EventRecord | null>;
+  addSeats(id: string, seats: number): Promise<EventRecord | null>;
   delete(id: string): Promise<boolean>;
 }
 
@@ -129,6 +130,21 @@ export class PrismaEventRepository implements IEventRepository {
           ? { ticketPrice: new Prisma.Decimal(data.ticketPrice) }
           : {}),
         ...(data.seatsAvailable !== undefined ? { seatsAvailable: data.seatsAvailable } : {}),
+      },
+    });
+    return this.toRecord(updated);
+  }
+
+  async addSeats(id: string, seats: number): Promise<EventRecord | null> {
+    const existing = await this.prisma.event.findUnique({ where: { id } });
+    if (!existing) {
+      return null;
+    }
+
+    const updated = await this.prisma.event.update({
+      where: { id },
+      data: {
+        seatsAvailable: { increment: seats },
       },
     });
     return this.toRecord(updated);
